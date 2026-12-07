@@ -20,6 +20,7 @@ import { PACKET_UPLOAD_URL } from "../src/data/workshop";
 import type { WorkshopSession } from "../src/data/workshop";
 import { currentSeries, pastSeries } from "../src/data/workshops";
 import { marshfield } from "../src/data/workshops/marshfield";
+import { marshfieldSession2 } from "../src/data/workshops/marshfield-session2";
 import { marshfieldSession1 } from "../src/data/workshops/marshfield-session1";
 import { waupaca } from "../src/data/workshops/waupaca";
 import { session1 } from "../src/data/session1";
@@ -336,14 +337,11 @@ check("Owen only, with the Marshfield last line on his bio", () => {
 });
 check("the attendee card", () => {
   const card = currentSeries.attendeeCard;
-  assert.equal(card.heading, "Were you at Session 1?");
-  assert.match(card.upload.text, /pages 2, 3 and 4/);
-  assert.match(card.upload.text, /by Friday, November 20\.$/);
-  assert.equal(
-    card.summary,
-    "Your summary arrives a few days before December 8, with a link to book a free follow-up call.",
-  );
-  assert.deepEqual(card.links.map((l) => l.to), ["/workshop/marshfield/session-1"]);
+  assert.equal(card.heading, "At the Marshfield workshop?");
+  assert.deepEqual(card.links.map((l) => l.to), [
+    "/workshop/marshfield/session-2",
+    "/workshop/marshfield/session-1",
+  ]);
 });
 check("past workshops: the Waupaca card", () => {
   assert.equal(currentSeries.pastWorkshops.heading, "Past workshops");
@@ -496,6 +494,26 @@ console.log("\nMarshfield page rules (/workshop and the recap)");
     for (const from of ["/upload", "/Upload", "/UPLOAD"]) {
       assert.ok(toml.includes(`from = "${from}"\n  to = "${PACKET_UPLOAD_URL}"`), from);
     }
+  });
+}
+
+// ---------------------------------------------------------------------------
+console.log("\nMarshfield Session 2 prompts at /workshop/marshfield/session-2");
+{
+  const text = JSON.stringify(marshfieldSession2);
+  check("noindex canonical on its own path", () => {
+    assert.equal(marshfieldSession2.meta.canonical, `https://vaelro.co${marshfieldSession2.path}`);
+  });
+  check("names no one in the room and no business", () => {
+    assert.ok(!/Marsha|Sierra|Jonathan|Becky|Distinctly|Vaver|MACCI|Marshfield Area/i.test(text));
+  });
+  check("no prices, no em dashes", () => {
+    assert.ok(!/\$\d|price|retainer/i.test(text));
+    assert.ok(!text.includes("\u2014"));
+  });
+  check("every prompt has a unique id", () => {
+    const ids = [marshfieldSession2.voice, ...marshfieldSession2.sets].flatMap((s) => s.prompts.map((p) => p.id));
+    assert.equal(new Set(ids).size, ids.length);
   });
 }
 

@@ -30,6 +30,10 @@ const Session2Page = lazy(() => import("./pages/Session2Page"));
 const MarshfieldSession1Page = lazy(
   () => import("./pages/MarshfieldSession1Page"),
 );
+// The Marshfield Session 2 prompts, opened from the QR code on the slides.
+const MarshfieldSession2Page = lazy(
+  () => import("./pages/MarshfieldSession2Page"),
+);
 
 const NAV_OFFSET = -88;
 
@@ -181,6 +185,16 @@ function AnimatedRoutes() {
             <PageTransition>
               <Suspense fallback={<div className="min-h-svh bg-cream-100" />}>
                 <MarshfieldSession1Page />
+              </Suspense>
+            </PageTransition>
+          }
+        />
+        <Route
+          path="/workshop/marshfield/session-2"
+          element={
+            <PageTransition>
+              <Suspense fallback={<div className="min-h-svh bg-cream-100" />}>
+                <MarshfieldSession2Page />
               </Suspense>
             </PageTransition>
           }

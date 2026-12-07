@@ -25,6 +25,7 @@ export const UNLINKED_ROUTES = [
   "/workshop/session-1",
   "/workshop/session-2",
   "/workshop/marshfield/session-1",
+  "/workshop/marshfield/session-2",
 ];
 
 /** Rendered to dist/404.html. Any path the router does not know will do. */

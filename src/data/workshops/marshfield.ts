@@ -83,16 +83,17 @@ export const marshfield = {
     },
   },
 
-  /** For the people who were in the room. The upload button opens PACKET_UPLOAD_URL. */
+  /** For the people who were in the room. Uploads closed November 20. */
   attendeeCard: {
-    heading: "Were you at Session 1?",
-    upload: {
-      text: "Upload photos of pages 2, 3 and 4 of your worksheet by Friday, November 20.",
-      label: "Upload your worksheet",
-    },
+    heading: "At the Marshfield workshop?",
     summary:
-      "Your summary arrives a few days before December 8, with a link to book a free follow-up call.",
+      "Every free prompt from Session 2 and the Session 1 recap. Want the built version? Book a free follow-up call.",
     links: [
+      {
+        label: "Session 2 prompts",
+        to: "/workshop/marshfield/session-2",
+        event: "marshfield_session2_click",
+      },
       {
         label: "Session 1 recap",
         to: "/workshop/marshfield/session-1",

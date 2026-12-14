@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import type { To } from "react-router-dom";
@@ -15,31 +14,31 @@ const PORTRAIT_STAGGER = ["mt-0", "mt-6 md:mt-10", "mt-12 md:mt-20"];
 interface WorkshopHeroProps {
   eyebrow: string;
   heading: string;
-  /** Any email address in it becomes a mailto link. */
-  body: string;
+  /** One paragraph or several. Any email address in them becomes a mailto link. */
+  body: string | string[];
+  /** A question under the body, and a button that answers it by email. */
+  ask?: { text: string; label: string; href: string };
   /** A text link under the body that jumps down the page. */
   jumpLink?: { label: string; to: To };
   /** A portrait strip beside the text. Without it the text runs alone. */
   speakers?: Speaker[];
-  /** One small line at the very bottom of the hero. */
-  note?: ReactNode;
 }
 
 /**
  * The top of /workshop and of each archived series' page: eyebrow, heading,
- * a short body, and optionally a jump link, a portrait strip and a small
- * note. No dates, and nothing to sign up for: the sessions block below
- * carries the dates.
+ * a short body, and optionally a question with an email button, a jump link
+ * and a portrait strip. No dates, and nothing to sign up for.
  */
 export default function WorkshopHero({
   eyebrow,
   heading,
   body,
+  ask,
   jumpLink,
   speakers,
-  note,
 }: WorkshopHeroProps) {
   const reducedMotion = usePrefersReducedMotion();
+  const paragraphs = Array.isArray(body) ? body : [body];
   const portraits = speakers ?? [];
   const hasPortraits = portraits.length > 0;
 
@@ -62,14 +61,28 @@ export default function WorkshopHero({
         >
           {/* Text column */}
           <div>
-            <Reveal delay={0.3}>
-              <p className="max-w-xl text-lead text-ink-600">
-                <EmailText
-                  text={body}
-                  className="nav-link font-semibold text-ink-900 hover:text-orange-600"
-                />
-              </p>
+            <Reveal delay={0.3} className="space-y-5">
+              {paragraphs.map((paragraph) => (
+                <p key={paragraph} className="max-w-xl text-lead text-ink-600">
+                  <EmailText
+                    text={paragraph}
+                    className="nav-link font-semibold text-ink-900 hover:text-orange-600"
+                  />
+                </p>
+              ))}
             </Reveal>
+
+            {ask && (
+              <Reveal delay={0.4} className="mt-8">
+                <p className="text-lead font-semibold text-ink-900">{ask.text}</p>
+                <a
+                  href={ask.href}
+                  className="mt-4 inline-flex min-h-12 items-center rounded-full bg-orange-500 px-8 py-3.5 text-base font-bold text-white shadow-[0_8px_30px_rgba(212,116,59,0.35)] transition-colors duration-200 hover:bg-orange-600"
+                >
+                  {ask.label}
+                </a>
+              </Reveal>
+            )}
 
             {jumpLink && (
               <Reveal delay={0.4}>
@@ -133,12 +146,6 @@ export default function WorkshopHero({
             </div>
           )}
         </div>
-
-        {note && (
-          <div className="mt-10 border-t border-cream-300 pt-5 md:mt-14">
-            {note}
-          </div>
-        )}
       </div>
     </section>
   );

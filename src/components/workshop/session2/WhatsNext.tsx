@@ -3,7 +3,7 @@ import { session2 } from "../../../data/session2";
 
 /**
  * The page's dark band, where Session 1's had the Super Bowl test: what the
- * room's answers became, and what Session 3 brings.
+ * room's answers became, and what Session 3 brought.
  */
 export default function WhatsNext() {
   const { next } = session2;

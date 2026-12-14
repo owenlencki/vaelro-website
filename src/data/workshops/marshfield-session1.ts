@@ -1,10 +1,9 @@
 // ---------------------------------------------------------------------------
 // MARSHFIELD SESSION 1 RECAP DATA
 // Single source of truth for /workshop/marshfield/session-1, the recap for
-// the people who were in the room on November 17, linked from the attendee
-// card on /workshop. Built from the Session 1 slideshow: the section copy
-// below is the slides' text, as written. Change it here, not in the
-// components.
+// the people who were in the room on November 17, linked from the Marshfield
+// card on /workshop. Built from the Session 1 slideshow: sections A to H below
+// are the slides' text, as written. Change it here, not in the components.
 //
 // Like the Waupaca session pages it stays out of search (noindex, plus an
 // X-Robots-Tag header in netlify.toml).
@@ -202,34 +201,18 @@ export const marshfieldSession1 = {
   },
 
   // I
-  next: {
-    eyebrow: "After Session 1",
-    heading: "What happens next.",
-    steps: [
-      {
-        title: "We read every packet.",
-        text: "Looking for the patterns across every business in the room.",
-      },
-      {
-        title: "We build the fixes.",
-        text: "Free do-it-yourself options, and done-for-you ones.",
-      },
-      {
-        title: "December 8: We show you.",
-        text: "Walkthroughs built from what you wrote.",
-      },
-    ] as Titled[],
-    upload: {
-      text: "Upload photos of pages 2, 3 and 4 of your worksheet by Friday, November 20.",
-      label: "Upload your worksheet",
+  thankYou: {
+    heading: "Thank you for coming.",
+    session2: {
+      text: "Session 2 ran on Tuesday, December 8, and the series is finished. Every prompt from it is on one page, each with a Copy button.",
+      label: "Session 2 prompts",
+      to: "/workshop/marshfield/session-2",
     },
-    summary:
-      "Your summary arrives a few days before December 8, with a link to book a free follow-up call.",
-  },
-
-  footer: {
-    eyebrow: "Next session",
-    line: "Session 2 is Tuesday, December 8, 10:30 a.m. to noon, at the MACCI office.",
+    /** The button opens the booking page. */
+    booking: {
+      text: "Want the built version of something you saw? Book a free follow-up call.",
+      label: "Pick a time",
+    },
     email: "hello@vaelro.co",
     /** Subject line of the email the address opens. Not shown on the page. */
     emailSubject: "Marshfield Session 1",

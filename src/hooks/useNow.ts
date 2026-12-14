@@ -10,9 +10,9 @@ export const RenderTimeContext = createContext<number | null>(null);
 /**
  * The current time, pinned for the life of the component. On the server and
  * during hydration it is the moment the page was prerendered, which keeps
- * date-driven copy (the workshop phase, the nav dot) identical to the static
- * HTML; the next render moves to the real clock. A page built before a
- * session and opened after it updates itself as soon as it hydrates.
+ * date-driven copy identical to the static HTML; the next render moves to the
+ * real clock. A page built before a date and opened after it updates itself as
+ * soon as it hydrates. Nothing reads it while no workshop series is running.
  */
 export function useNow(): number {
   const renderedAt = useContext(RenderTimeContext);

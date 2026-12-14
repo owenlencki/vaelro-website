@@ -1,23 +1,21 @@
 import { Link } from "react-router-dom";
-import { PACKET_UPLOAD_URL } from "../../data/workshop";
 import type { AttendeeCardLink } from "../../data/workshop";
+import { BOOKING_URL } from "../../lib/booking";
 import { trackEvent } from "../../lib/analytics";
 
 interface AttendeeCardProps {
   card: {
     heading: string;
-    /** A line and a button to the packet upload form, while uploads are open. */
-    upload?: { text: string; label: string };
-    /** A plain line under the upload button. */
-    summary?: string;
-    links: AttendeeCardLink[];
+    /** A line and a button to the booking page. */
+    booking?: { text: string; label: string };
+    links?: AttendeeCardLink[];
   };
 }
 
 /**
- * The dark card for people who were in the room: on /workshop, the upload
- * button and the Session 1 recap; on /workshop/waupaca, text links to the
- * Session 1 and Session 2 pages (uploads there closed long ago).
+ * The dark card for people who were in the room: on /workshop, the free
+ * follow-up call; on /workshop/waupaca, text links to the Session 1 and
+ * Session 2 pages.
  */
 export default function AttendeeCard({ card }: AttendeeCardProps) {
   return (
@@ -34,64 +32,58 @@ export default function AttendeeCard({ card }: AttendeeCardProps) {
             {card.heading}
           </h2>
 
-          {card.upload && (
+          {card.booking && (
             <>
               <p className="mt-3 text-base leading-relaxed text-cream-100/85">
-                {card.upload.text}
+                {card.booking.text}
               </p>
               {/* The biggest tap target on the card. Dark text on the orange,
                   so the label clears 4.5:1. */}
               <a
-                href={PACKET_UPLOAD_URL}
+                href={BOOKING_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() =>
-                  trackEvent("packet_upload_click", { location: "workshop_card" })
+                  trackEvent("booking_click", { location: "workshop_card" })
                 }
                 className="mt-4 flex min-h-14 items-center justify-center rounded-full bg-orange-500 px-4 py-3 text-center text-lg leading-tight font-bold text-ink-950 transition-colors duration-200 hover:bg-orange-400 sm:inline-flex sm:px-8"
               >
-                {card.upload.label}
+                {card.booking.label}
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </>
           )}
 
-          {card.summary && (
-            <p className="mt-4 text-base leading-relaxed text-cream-100/85">
-              {card.summary}
-            </p>
-          )}
-
-          <ul
-            className={`${card.upload || card.summary ? "mt-2" : "mt-3"} flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-8`}
-          >
-            {card.links.map(({ label, to, event }) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  onClick={event ? () => trackEvent(event) : undefined}
-                  className="group inline-flex min-h-11 items-center gap-1.5 text-[0.95rem] font-semibold text-cream-100/85 transition-colors duration-200 hover:text-orange-300"
-                >
-                  <span className="underline decoration-cream-100/35 underline-offset-4 transition-colors duration-200 group-hover:decoration-orange-400">
-                    {label}
-                  </span>
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+          {card.links && (
+            <ul className="mt-3 flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-8">
+              {card.links.map(({ label, to, event }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    onClick={event ? () => trackEvent(event) : undefined}
+                    className="group inline-flex min-h-11 items-center gap-1.5 text-[0.95rem] font-semibold text-cream-100/85 transition-colors duration-200 hover:text-orange-300"
                   >
-                    <path d="M3 8h10" />
-                    <path d="m9 4 4 4-4 4" />
-                  </svg>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    <span className="underline decoration-cream-100/35 underline-offset-4 transition-colors duration-200 group-hover:decoration-orange-400">
+                      {label}
+                    </span>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 8h10" />
+                      <path d="m9 4 4 4-4 4" />
+                    </svg>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </section>

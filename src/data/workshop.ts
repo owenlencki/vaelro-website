@@ -1,10 +1,9 @@
 // ---------------------------------------------------------------------------
 // WORKSHOP DATA: THE SHARED PIECES
-// What every Chamber series has in common: the shapes, the people who lead
-// them, and the packet upload form. Each series is its own file in
-// src/data/workshops/ (marshfield.ts, waupaca.ts), and
-// src/data/workshops/index.ts says which one is current: /workshop leads with
-// it, and the Home pill and the nav dot follow its dates.
+// What every Chamber series has in common: the shapes, and the people who lead
+// them. Each series is its own file in src/data/workshops/ (marshfield.ts,
+// waupaca.ts), and src/data/workshops/index.ts holds the /workshop page that
+// lists them.
 //
 // scripts/test-workshop.ts imports these files under tsx, so keep them free
 // of JSX, asset imports, and import.meta.* -- plain data only.
@@ -12,19 +11,6 @@
 // Image paths are plain public-root strings ("/workshop/..."); components
 // prefix them with Vite's BASE_URL via src/lib/paths.ts.
 // ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// The packet upload form, its own site with its own repo. The Marshfield
-// attendee card on /workshop and the Marshfield Session 1 recap link straight
-// to it: Session 1 worksheets are due Friday, November 20. The vaelro.co/upload
-// redirect in netlify.toml carries this same address, so change the two
-// together. Link here, never to /upload: the prerender would crawl /upload as
-// a page and fail the build.
-// ---------------------------------------------------------------------------
-export const PACKET_UPLOAD_URL = "https://vaelro-packet-upload.netlify.app";
-
-export type SessionStatus = "upcoming" | "next" | "today" | "completed";
-export type SeriesPhase = "upcoming" | "in-progress" | "complete";
 
 export interface WorkshopSession {
   number: 1 | 2 | 3;
@@ -37,8 +23,6 @@ export interface WorkshopSession {
    */
   start: string;
   durationMinutes: number;
-  /** One or two plain sentences for the sessions block. Archived series have none. */
-  blurb?: string;
 }
 
 /** One rendition of a portrait. Widths are real pixel widths, never upscaled. */
@@ -60,7 +44,7 @@ export interface Speaker {
 /** A person, before a series gives them the bio that fits it. */
 export type Person = Omit<Speaker, "bio">;
 
-/** A text link on an attendee card. */
+/** A text link on an attendee card, or on a card in "Past workshops". */
 export interface AttendeeCardLink {
   label: string;
   to: string;

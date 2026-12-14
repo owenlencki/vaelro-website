@@ -9,6 +9,7 @@
 // import.meta.*.
 // ---------------------------------------------------------------------------
 
+import { session1 } from "./session1";
 import type { PromptItem } from "./session1";
 
 // ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ export const session2 = {
   meta: {
     title: "Session 2: Pain Point Workshop | Vaelro Workshop",
     description:
-      "Session 2 of the AI workshop series with the Waupaca Area Chamber: three free prompts to use on your own packet, and what comes next on November 6.",
+      "Session 2 of the AI workshop series with the Waupaca Area Chamber: three free prompts to use on your own packet, and what came next on November 6.",
     canonical: "https://vaelro.co/workshop/session-2",
     ogImage: "https://vaelro.co/og-image.jpg",
   },
@@ -41,11 +42,11 @@ export const session2 = {
   },
 
   next: {
-    eyebrow: "What happens next",
-    heading: "November 6 starts from what the room wrote down",
+    eyebrow: "What happened next",
+    heading: "November 6 started from what the room wrote down",
     steps: [
       "We looked for the problems that showed up across the room.",
-      "On November 6 we share what the room wrote down and show practical ways to start getting that time back.",
+      "On November 6 we shared what the room wrote down and showed practical ways to start getting that time back.",
     ],
   },
 
@@ -96,9 +97,7 @@ export const session2 = {
   },
 
   footer: {
-    eyebrow: "Next session",
-    line: "Session 3 is Friday, November 6, 8:00 AM, same room. Registration for Session 3 is closed. If you signed up, we will see you there.",
-    email: "hello@vaelro.co",
+    ...session1.footer,
     /** Subject line of the email the address opens. Not shown on the page. */
     emailSubject: "Workshop Session 2",
   },

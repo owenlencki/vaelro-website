@@ -1,24 +1,26 @@
 // ---------------------------------------------------------------------------
 // test-workshop.ts
-// Pins the workshop date logic at fixed moments for the current series
-// (Marshfield): its statuses, the Home pill and the nav dot, before, on and
-// between the session days and after December 8. Then checks the approved
-// copy, links and page rules for /workshop, the Marshfield Session 1 recap,
-// and the Waupaca archive at /workshop/waupaca.
+// Checks the approved copy, links and page rules for /workshop, the Marshfield
+// Session 1 recap, the Session 2 prompts, and the Waupaca pages: first in the
+// data files, then in the pages as the site renders them.
+//
+// Both series are finished, so nothing may read as upcoming. The pages are
+// rendered as if it were December 1, 2026, a week before the last session:
+// copy that is only hidden by date would show up, and fail, here.
 //
 // Run:  npm run test:workshop
 //
-// TZ is forced to Asia/Tokyo first: every displayed string must come out in
-// Central time regardless of where the visitor (or this process) sits.
+// TZ is forced to Asia/Tokyo first: session times must come out in Central
+// time regardless of where this process sits.
 // ---------------------------------------------------------------------------
 
 process.env.TZ = "Asia/Tokyo";
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PACKET_UPLOAD_URL } from "../src/data/workshop";
-import type { WorkshopSession } from "../src/data/workshop";
-import { currentSeries, pastSeries } from "../src/data/workshops";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+import { pastSeries, workshopsPage } from "../src/data/workshops";
 import { marshfield } from "../src/data/workshops/marshfield";
 import { marshfieldSession2 } from "../src/data/workshops/marshfield-session2";
 import { marshfieldSession1 } from "../src/data/workshops/marshfield-session1";
@@ -32,18 +34,11 @@ import {
   freePrompts,
   session3,
 } from "../src/data/session3";
+import { BOOKING_URL } from "../src/lib/booking";
 import {
-  buildSessionEventsSchema,
   buildWorkshopSchema,
-  formatClockTime,
-  formatLongDate,
-  formatSessionDateLine,
-  formatShortDate,
-  getNextSession,
-  getPillCopy,
-  getSeriesPhase,
+  buildWorkshopsPageSchema,
   getSessionEnd,
-  getSessionStatuses,
   isSession3Anchor,
 } from "../src/lib/workshop";
 
@@ -68,180 +63,28 @@ function strings(value: unknown): string[] {
   return [];
 }
 
-/** What the Home pill and the nav dot read: both show until the series is complete. */
-function pillAndDotShow(now: number): boolean {
-  return (
-    getSeriesPhase(currentSeries.sessions, now, currentSeries.stageOverride) !==
-    "complete"
-  );
-}
+const netlifyToml = readFileSync(new URL("../netlify.toml", import.meta.url), "utf8");
 
-/** The pill's two strings at a moment, or null when it is hidden. */
-function pillAt(now: number) {
-  if (!pillAndDotShow(now)) return null;
-  const next = getNextSession(currentSeries.sessions, now);
-  return next ? getPillCopy(currentSeries.pill, next) : null;
-}
-
-const sessions = currentSeries.sessions;
-const at = (iso: string) => Date.parse(iso);
+/** Copy that would mean a session is still to come, or open for sign-up. */
+const STILL_TO_COME =
+  /next up|next session|see you there|registration|what happens next|session \d is\b|november 20\b/i;
 
 // ---------------------------------------------------------------------------
-console.log("\nThe current series");
-check("/workshop leads with Marshfield", () => {
-  assert.equal(currentSeries, marshfield);
-  assert.equal(currentSeries.path, "/workshop");
+console.log("\nThe two finished series");
+check("/workshop lists Marshfield first, then Waupaca", () => {
+  assert.deepEqual(pastSeries, [marshfield, waupaca]);
 });
-check("Waupaca is the one past series, at /workshop/waupaca", () => {
+check("Marshfield's two sessions, as they ran", () => {
   assert.deepEqual(
-    pastSeries.map((s) => s.path),
-    ["/workshop/waupaca"],
+    marshfield.sessions.map((s) => [s.number, s.title, s.start, s.durationMinutes]),
+    [
+      [1, "Where your time goes", "2026-11-17T10:30:00-06:00", 90],
+      [2, "How to get it back", "2026-12-08T10:30:00-06:00", 90],
+    ],
   );
-});
-check("stageOverride is unset in the committed data file", () => {
-  assert.equal(currentSeries.stageOverride, undefined);
-});
-
-// ---------------------------------------------------------------------------
-console.log("\nMon, Nov 16, noon CT: the day before Session 1");
-{
-  const now = at("2026-11-16T12:00:00-06:00");
-  check("phase is upcoming", () => {
-    assert.equal(getSeriesPhase(sessions, now), "upcoming");
-  });
-  check("Session 1 is next up, Session 2 upcoming", () => {
-    assert.deepEqual(getSessionStatuses(sessions, now), ["next", "upcoming"]);
-  });
-  check("the pill names Session 1 and the nav dot shows", () => {
-    assert.deepEqual(pillAt(now), {
-      full: "Session 1 · Tuesday, November 17",
-      short: "Session 1 · Nov 17",
-    });
-    assert.equal(pillAndDotShow(now), true);
-  });
-}
-
-console.log("\nTue, Nov 17, 9:00 AM CT: Session 1 day, before it starts");
-{
-  const now = at("2026-11-17T09:00:00-06:00");
-  check("phase is still upcoming", () => {
-    assert.equal(getSeriesPhase(sessions, now), "upcoming");
-  });
-  check("Session 1 reads today, Session 2 upcoming", () => {
-    assert.deepEqual(getSessionStatuses(sessions, now), ["today", "upcoming"]);
-  });
-}
-
-console.log("\nTue, Nov 17, 11:15 AM CT: during Session 1");
-{
-  const now = at("2026-11-17T11:15:00-06:00");
-  check("phase is in-progress", () => {
-    assert.equal(getSeriesPhase(sessions, now), "in-progress");
-  });
-  check("Session 1 keeps today instead of next", () => {
-    assert.deepEqual(getSessionStatuses(sessions, now), ["today", "upcoming"]);
-  });
-  check("the pill still names Session 1", () => {
-    assert.equal(pillAt(now)?.short, "Session 1 · Nov 17");
-  });
-}
-
-console.log("\nTue, Nov 17, 12:30 PM CT: two hours after Session 1 starts");
-{
-  const now = at("2026-11-17T12:30:00-06:00");
-  check("Session 1 completed, Session 2 next up", () => {
-    assert.deepEqual(getSessionStatuses(sessions, now), ["completed", "next"]);
-  });
-  check("one minute earlier, Session 1 still reads today", () => {
-    assert.deepEqual(
-      getSessionStatuses(sessions, now - 60_000),
-      ["today", "upcoming"],
-    );
-  });
-}
-
-console.log("\nWed, Nov 25: between the sessions");
-{
-  const now = at("2026-11-25T12:00:00-06:00");
-  check("phase is in-progress", () => {
-    assert.equal(getSeriesPhase(sessions, now), "in-progress");
-  });
-  check("Session 1 completed, Session 2 next up", () => {
-    assert.deepEqual(getSessionStatuses(sessions, now), ["completed", "next"]);
-    assert.equal(getNextSession(sessions, now)?.number, 2);
-  });
-  check("the pill names Session 2 and the nav dot shows", () => {
-    assert.deepEqual(pillAt(now), {
-      full: "Session 2 · Tuesday, December 8",
-      short: "Session 2 · Dec 8",
-    });
-    assert.equal(pillAndDotShow(now), true);
-  });
-}
-
-console.log("\nTue, Dec 8, 11:00 AM CT: during Session 2");
-{
-  const now = at("2026-12-08T11:00:00-06:00");
-  check("Session 1 completed, Session 2 today", () => {
-    assert.deepEqual(getSessionStatuses(sessions, now), ["completed", "today"]);
-  });
-  check("phase is in-progress and the nav dot shows", () => {
-    assert.equal(getSeriesPhase(sessions, now), "in-progress");
-    assert.equal(pillAndDotShow(now), true);
-  });
-}
-
-console.log("\nAfter December 8");
-{
-  const done = at("2026-12-08T12:30:00-06:00");
-  const nextDay = at("2026-12-09T12:00:00-06:00");
-  check("phase is complete from 12:30 PM on Dec 8", () => {
-    assert.equal(getSeriesPhase(sessions, done - 60_000), "in-progress");
-    assert.equal(getSeriesPhase(sessions, done), "complete");
-    assert.equal(getSeriesPhase(sessions, nextDay), "complete");
-  });
-  check("both sessions completed, no next session", () => {
-    assert.deepEqual(getSessionStatuses(sessions, nextDay), ["completed", "completed"]);
-    assert.equal(getNextSession(sessions, nextDay), undefined);
-  });
-  check("the Home pill and the nav dot are gone", () => {
-    assert.equal(pillAt(nextDay), null);
-    assert.equal(pillAndDotShow(nextDay), false);
-  });
-  check("stageOverride beats the real date in both directions", () => {
-    assert.equal(getSeriesPhase(sessions, at("2026-11-01T12:00:00-05:00"), "complete"), "complete");
-    assert.equal(getSeriesPhase(sessions, nextDay, "upcoming"), "upcoming");
-  });
-}
-
-// ---------------------------------------------------------------------------
-console.log("\nDates and times, from a process running in Asia/Tokyo");
-check("long and short dates are Central, not local", () => {
-  assert.equal(formatLongDate(sessions[0].start), "Tuesday, November 17");
-  assert.equal(formatLongDate(sessions[1].start), "Tuesday, December 8");
-  assert.equal(formatShortDate(sessions[0].start), "Nov 17");
-  assert.equal(formatShortDate(sessions[1].start), "Dec 8");
-});
-check("the sessions block's date lines", () => {
-  assert.equal(
-    formatSessionDateLine(sessions[0], currentSeries.time),
-    "Tuesday, November 17 · 10:30 a.m. to noon",
-  );
-  assert.equal(
-    formatSessionDateLine(sessions[1], currentSeries.time),
-    "Tuesday, December 8 · 10:30 a.m. to noon",
-  );
-});
-check("\"10:30 a.m. to noon\" matches every start and duration", () => {
-  for (const s of sessions) {
-    const start = Date.parse(s.start);
-    assert.equal(formatClockTime(start), "10:30 AM", s.slug);
-    assert.equal(formatClockTime(start + s.durationMinutes * 60_000), "12:00 PM", s.slug);
-  }
 });
 check("every start's offset is America/Chicago's on that date", () => {
-  const all: WorkshopSession[] = [...sessions, ...waupaca.sessions];
-  for (const s of all) {
+  for (const s of pastSeries.flatMap((series) => series.sessions)) {
     const zone = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/Chicago",
       timeZoneName: "longOffset",
@@ -252,107 +95,123 @@ check("every start's offset is America/Chicago's on that date", () => {
   }
 });
 check("end times are noon, Central", () => {
-  assert.equal(getSessionEnd(sessions[0]), "2026-11-17T12:00:00-06:00");
-  assert.equal(getSessionEnd(sessions[1]), "2026-12-08T12:00:00-06:00");
+  assert.deepEqual(marshfield.sessions.map(getSessionEnd), [
+    "2026-11-17T12:00:00-06:00",
+    "2026-12-08T12:00:00-06:00",
+  ]);
 });
 
 // ---------------------------------------------------------------------------
-console.log("\n/workshop schema: an Event per Marshfield session");
+console.log("\n/workshop schema: the two finished series");
 {
-  const schema = buildSessionEventsSchema(currentSeries) as {
-    "@graph": Array<Record<string, any>>;
-  };
-  const [page, ...events] = schema["@graph"];
-  check("the page at its canonical URL, about both sessions", () => {
-    assert.equal(page["@type"], "WebPage");
-    assert.equal(page.url, "https://vaelro.co/workshop");
-    assert.equal(page.about.length, 2);
-  });
-  check("two Events with their Central starts and ends", () => {
+  const schema = buildWorkshopsPageSchema(workshopsPage.meta, pastSeries) as Record<string, any>;
+  check("the page at its canonical URL, about both series with their real dates", () => {
+    assert.equal(schema["@type"], "WebPage");
+    assert.equal(schema.url, "https://vaelro.co/workshop");
     assert.deepEqual(
-      events.map((e) => [e["@type"], e.startDate, e.endDate]),
+      schema.about.map((s: any) => [s["@type"], s.startDate, s.endDate]),
       [
-        ["Event", "2026-11-17T10:30:00-06:00", "2026-11-17T12:00:00-06:00"],
-        ["Event", "2026-12-08T10:30:00-06:00", "2026-12-08T12:00:00-06:00"],
+        ["EventSeries", "2026-11-17T10:30:00-06:00", "2026-12-08T12:00:00-06:00"],
+        ["EventSeries", "2026-09-25T08:00:00-05:00", "2026-11-06T09:00:00-06:00"],
       ],
     );
   });
-  check("at the MACCI office, 700 South Central Ave, Marshfield", () => {
-    for (const e of events) {
-      assert.deepEqual(e.location.address, {
-        "@type": "PostalAddress",
-        streetAddress: "700 South Central Ave",
-        addressLocality: "Marshfield",
-        addressRegion: "WI",
-        postalCode: "54449",
-        addressCountry: "US",
-      });
-    }
+  check("Marshfield at the MACCI office, hosted with MACCI", () => {
+    const [series] = schema.about;
+    assert.deepEqual(series.location.address, {
+      "@type": "PostalAddress",
+      streetAddress: "700 South Central Ave",
+      addressLocality: "Marshfield",
+      addressRegion: "WI",
+      postalCode: "54449",
+      addressCountry: "US",
+    });
+    assert.equal(series.organizer[1].name, "Marshfield Area Chamber of Commerce and Industry");
+    assert.equal(series.organizer[1].url, "https://www.marshfieldchamber.com");
   });
-  check("hosted with MACCI, led by Owen, and no Offer or capacity", () => {
+  check("Waupaca exactly as its own page describes it", () => {
+    assert.deepEqual(schema.about[1], buildWorkshopSchema(waupaca).about);
+  });
+  check("nothing reads as an open invitation: no status, Offer, or capacity", () => {
     const text = JSON.stringify(schema);
-    assert.match(text, /"name":"Marshfield Area Chamber of Commerce and Industry","url":"https:\/\/www\.marshfieldchamber\.com"/);
-    assert.ok(events.every((e) => e.performer.name === "Owen Lencki"));
-    assert.ok(!/offers|maximumAttendeeCapacity|isAccessibleForFree|Tall Pines|Waupaca/.test(text), text);
+    assert.ok(!/EventScheduled|eventStatus|offers|maximumAttendeeCapacity|isAccessibleForFree/.test(text), text);
   });
 }
 
 // ---------------------------------------------------------------------------
 console.log("\n/workshop copy");
-check("search title and description name Marshfield and fit the snippet", () => {
-  const { title, description, canonical } = currentSeries.meta;
+check("search title and description cover every workshop and fit the snippet", () => {
+  const { title, description, canonical } = workshopsPage.meta;
+  assert.equal(title, "AI Workshops for Local Business Owners | Vaelro");
   assert.ok(title.length < 60, `title is ${title.length}`);
+  assert.equal(
+    description,
+    "Plain-English AI workshops for local business owners, run with the local chamber. Free prompts and materials from our Waupaca and Marshfield series.",
+  );
   assert.ok(description.length >= 120 && description.length <= 158, `description is ${description.length}`);
-  assert.match(title, /Marshfield/);
-  assert.match(description, /Marshfield/);
   assert.equal(canonical, "https://vaelro.co/workshop");
 });
-check("the hero and the line for Waupaca visitors", () => {
-  assert.equal(currentSeries.hero.eyebrow, "Marshfield Area Chamber of Commerce and Industry");
-  assert.equal(currentSeries.hero.heading, "AI for Your Business, Without the Overwhelm");
-  assert.match(currentSeries.hero.body, /^Two free sessions for Marshfield-area business owners\./);
+check("the social preview", () => {
+  assert.equal(workshopsPage.meta.ogTitle, "AI for Your Business, Without the Overwhelm");
   assert.equal(
-    `${currentSeries.waupacaNote.text} ${currentSeries.waupacaNote.linkLabel}`,
-    "Here for the Waupaca workshop materials? They're here.",
+    workshopsPage.meta.ogDescription,
+    "Plain-English AI workshops for local business owners, run with the local chamber. First we find where your week goes. Then we bring back a free fix for each problem the room named.",
   );
 });
-check("both sessions: titles and blurbs as approved", () => {
+check("the top section", () => {
+  assert.deepEqual(workshopsPage.hero, {
+    eyebrow: "AI Workshops · Central Wisconsin",
+    heading: "AI for Your Business, Without the Overwhelm",
+    body: [
+      "Plain-English AI workshops for local business owners, run with the local chamber. First we find where your week goes. Then we bring back a free fix for each problem the room named, and show what a built version looks like.",
+      "This fall we ran two series, with the Waupaca Area Chamber of Commerce and the Marshfield Area Chamber of Commerce and Industry.",
+    ],
+    ask: {
+      text: "Want one for your chamber or group?",
+      label: "Ask about a workshop",
+      href: "mailto:hello@vaelro.co?subject=A%20workshop%20for%20our%20group",
+    },
+  });
+});
+check("past workshops: the Marshfield card, and the Waupaca card as it was", () => {
+  assert.equal(workshopsPage.pastWorkshops.heading, "Past workshops");
+  const { label, text, links } = marshfield.archiveCard;
+  assert.equal(label, "Marshfield Area Chamber of Commerce and Industry · Fall 2026");
+  assert.equal(text, "Two sessions, with free materials.");
   assert.deepEqual(
-    sessions.map((s) => [s.number, s.title, s.start, s.durationMinutes, s.blurb]),
+    links.map((l) => [l.label, l.to]),
     [
-      [1, "Where your time goes", "2026-11-17T10:30:00-06:00", 90, "What AI can realistically do, then a short worksheet on where your week actually goes."],
-      [2, "How to get it back", "2026-12-08T10:30:00-06:00", 90, "Solutions to the room's most common problems. A free version you can do yourself, and a built version."],
+      ["Session 2 prompts", "/workshop/marshfield/session-2"],
+      ["Session 1 recap", "/workshop/marshfield/session-1"],
     ],
   );
-});
-check("Owen only, with the Marshfield last line on his bio", () => {
-  const { speaker } = currentSeries.leader;
-  assert.equal(speaker.id, "owen");
-  assert.equal(
-    speaker.bio,
-    "Owen leads client relationships and builds Vaelro's websites and applications. He grew up in a Waupaca business family and studies marketing at UW-Stevens Point. He leads both Marshfield sessions.",
-  );
-  const text = JSON.stringify(currentSeries);
-  assert.ok(!/Liam|Casey/.test(text), "Liam or Casey on the Marshfield page");
-});
-check("the attendee card", () => {
-  const card = currentSeries.attendeeCard;
-  assert.equal(card.heading, "At the Marshfield workshop?");
-  assert.deepEqual(card.links.map((l) => l.to), [
-    "/workshop/marshfield/session-2",
-    "/workshop/marshfield/session-1",
-  ]);
-});
-check("past workshops: the Waupaca card", () => {
-  assert.equal(currentSeries.pastWorkshops.heading, "Past workshops");
-  assert.deepEqual(pastSeries[0].archiveCard, {
+  assert.deepEqual(waupaca.archiveCard, {
     label: "Waupaca Area Chamber of Commerce · Fall 2026 · Three sessions",
     linkLabel: "Everything from the series, free to copy",
   });
 });
+check("Owen only, with Marshfield in the past tense", () => {
+  const { eyebrow, speaker } = workshopsPage.leader;
+  assert.equal(eyebrow, "Who leads the workshops");
+  assert.equal(speaker.id, "owen");
+  assert.equal(
+    speaker.bio,
+    "Owen leads client relationships and builds Vaelro's websites and applications. He grew up in a Waupaca business family and studies marketing at UW-Stevens Point. He led both Marshfield sessions.",
+  );
+  assert.ok(!/Liam|Casey/.test(JSON.stringify(workshopsPage)), "Liam or Casey on /workshop");
+});
+check("the follow-up call card", () => {
+  assert.deepEqual(workshopsPage.attendeeCard, {
+    heading: "Were you at one of the workshops?",
+    booking: {
+      text: "Everything from both series is yours to use. Want the built version of something you saw? Book a free follow-up call.",
+      label: "Pick a time",
+    },
+  });
+});
 check("the closing line", () => {
   assert.equal(
-    `${currentSeries.closing.heading} ${currentSeries.closing.body}`,
+    `${workshopsPage.closing.heading} ${workshopsPage.closing.body}`,
     "Questions? Email hello@vaelro.co.",
   );
 });
@@ -417,18 +276,15 @@ console.log("\nMarshfield Session 1 recap copy, as written on the slides");
     "Before you write anything, ask me questions one at a time until you have what you need. Then give me a draft.",
     "Paste it at the end of any request, in any tool.",
     // I
-    "What happens next.",
-    "Looking for the patterns across every business in the room.",
-    "Free do-it-yourself options, and done-for-you ones.",
-    "December 8: We show you.",
-    "Walkthroughs built from what you wrote.",
-    "Your summary arrives a few days before December 8, with a link to book a free follow-up call.",
+    "Thank you for coming.",
+    "Session 2 ran on Tuesday, December 8, and the series is finished. Every prompt from it is on one page, each with a Copy button.",
+    "Want the built version of something you saw? Book a free follow-up call.",
   ];
   check(`all ${expected.length} lines are on the page, word for word`, () => {
     const missing = expected.filter((line) => !leaves.has(line));
     assert.deepEqual(missing, []);
   });
-  check("the five habits and the three next steps are in order", () => {
+  check("the five habits are in order", () => {
     assert.deepEqual(
       marshfieldSession1.habits.items.map((h) => h.title),
       [
@@ -439,61 +295,58 @@ console.log("\nMarshfield Session 1 recap copy, as written on the slides");
         "Say the length and the shape.",
       ],
     );
-    assert.deepEqual(
-      marshfieldSession1.next.steps.map((s) => s.title),
-      ["We read every packet.", "We build the fixes.", "December 8: We show you."],
-    );
   });
-  check("the upload reminder names the pages and the deadline", () => {
-    assert.equal(
-      marshfieldSession1.next.upload.text,
-      "Upload photos of pages 2, 3 and 4 of your worksheet by Friday, November 20.",
-    );
-  });
-  check("the recap is noindex at the edge too", () => {
-    const toml = readFileSync(new URL("../netlify.toml", import.meta.url), "utf8");
-    assert.match(
-      toml,
-      /for = "\/workshop\/marshfield\/session-1"\s*\[headers\.values\]\s*X-Robots-Tag = "noindex"/,
-    );
+  check("both Marshfield session pages are noindex at the edge too", () => {
+    for (const n of [1, 2]) {
+      assert.match(
+        netlifyToml,
+        new RegExp(`for = "/workshop/marshfield/session-${n}"\\s*\\[headers\\.values\\]\\s*X-Robots-Tag = "noindex"`),
+      );
+    }
   });
 }
 
 // ---------------------------------------------------------------------------
-console.log("\nMarshfield page rules (/workshop and the recap)");
+console.log("\nPage rules for /workshop and the recap");
 {
-  const marshfieldCopy = JSON.stringify([currentSeries, marshfieldSession1]);
+  const workshopCopy = JSON.stringify([workshopsPage, pastSeries.map((s) => s.archiveCard)]);
+  const recapCopy = JSON.stringify(marshfieldSession1);
+  const copy = workshopCopy + recapCopy;
   check("no em dashes or en dashes", () => {
-    assert.ok(!/[\u2014\u2013]/.test(marshfieldCopy), "a dash in the Marshfield copy");
+    assert.ok(!/[\u2014\u2013]/.test(copy), "a dash in the copy");
   });
-  check("nothing about Tall Pines, Part 3, or the Waupaca sessions", () => {
-    assert.ok(!/Tall Pines|Part\s*3|Session 3|November 6/i.test(marshfieldCopy));
+  check("nothing about sessions still to come", () => {
+    assert.equal(copy.match(STILL_TO_COME)?.[0], undefined);
+    assert.ok(!/upcoming/i.test(copy), "upcoming");
+  });
+  check("nothing about Tall Pines, Part 3, or the Waupaca sessions on the recap", () => {
+    assert.ok(!/Tall Pines|Part\s*3|Session 3|November 6/i.test(recapCopy));
   });
   check("no prices, retainers, or sign-up language", () => {
-    assert.ok(!/\$\d/.test(marshfieldCopy), "a price");
-    assert.ok(!/retainer/i.test(marshfieldCopy), "retainer");
-    assert.ok(!/sign.?up|register|registration|rsvp/i.test(marshfieldCopy), "sign-up language");
+    assert.ok(!/\$\d/.test(copy), "a price");
+    assert.ok(!/retainer/i.test(copy), "retainer");
+    assert.ok(!/sign.?up|register|registration|rsvp/i.test(copy), "sign-up language");
   });
   check("one soft offer per page: the free follow-up call, and nothing else to book", () => {
-    for (const page of [currentSeries, marshfieldSession1]) {
-      const text = JSON.stringify(page);
+    for (const text of [workshopCopy, recapCopy]) {
       assert.equal(text.match(/follow-up call/g)?.length, 1);
       assert.equal(text.match(/\bbook\b/gi)?.length, 1);
       assert.ok(!/consult|gameplan|book a call|hire us/i.test(text));
     }
   });
   check("no email address but hello@vaelro.co, and no app, script or token links", () => {
-    const emails = marshfieldCopy.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) ?? [];
+    const emails = copy.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) ?? [];
     assert.deepEqual([...new Set(emails)], ["hello@vaelro.co"]);
-    assert.ok(!/workers\.dev|script\.google|googleusercontent|\/exec\b|\/macros\/|token/i.test(marshfieldCopy));
+    assert.ok(!/workers\.dev|script\.google|googleusercontent|\/exec\b|\/macros\/|token/i.test(copy));
   });
-  check("uploads go straight to the form, never through /upload", () => {
-    assert.equal(PACKET_UPLOAD_URL, "https://vaelro-packet-upload.netlify.app");
-    assert.ok(!/vaelro\.co\/upload|"\/upload"/i.test(marshfieldCopy));
-    const toml = readFileSync(new URL("../netlify.toml", import.meta.url), "utf8");
+  check("uploads are over: /upload and its case variants go to /workshop", () => {
     for (const from of ["/upload", "/Upload", "/UPLOAD"]) {
-      assert.ok(toml.includes(`from = "${from}"\n  to = "${PACKET_UPLOAD_URL}"`), from);
+      assert.ok(
+        netlifyToml.includes(`from = "${from}"\n  to = "/workshop"\n  status = 302\n  force = true`),
+        from,
+      );
     }
+    assert.ok(!netlifyToml.includes("vaelro-packet-upload"), "the upload form in netlify.toml");
   });
 }
 
@@ -565,8 +418,8 @@ check("old /workshop links into the Session 3 block forward to the archive", () 
     "downloads",
   ];
   assert.deepEqual(ids.filter((id) => !isSession3Anchor(`#${id}`)), []);
-  // The Marshfield page's own anchors stay put.
-  for (const own of ["#sessions", "#leader", "#past-workshops", "#attendee-card-heading", ""]) {
+  // The /workshop page's own anchors stay put.
+  for (const own of ["#leader", "#past-workshops", "#attendee-card-heading", ""]) {
     assert.ok(!isSession3Anchor(own), own);
   }
 });
@@ -574,6 +427,20 @@ check("both session pages link back to the archive, not to /workshop", () => {
   assert.equal(session1.backLink.to, "/workshop/waupaca");
   assert.equal(session2.backLink.to, "/workshop/waupaca");
   assert.equal(session2.resources.session1Link.to, "/workshop/session-1");
+});
+check("both session pages sign off with a thank you and the way to the materials", () => {
+  for (const { footer } of [session1, session2]) {
+    assert.equal(footer.eyebrow, "Thank you for coming");
+    assert.equal(footer.line, "Session 3 ran on Friday, November 6, and the series is finished.");
+    assert.deepEqual(footer.materials, {
+      text: "Everything from the series is on one page.",
+      label: "Waupaca materials",
+      to: "/workshop/waupaca",
+    });
+  }
+});
+check("nothing about sessions still to come on either session page", () => {
+  assert.equal(JSON.stringify([session1, session2]).match(STILL_TO_COME)?.[0], undefined);
 });
 check("the Tall Pines build", () => {
   const t = session3.tallPines;
@@ -663,7 +530,7 @@ check("no upload, summary, deadline, or em dash copy on the Session 2 page", () 
   assert.ok(!/upload|summary|October 14|\u2014/i.test(text), "stale copy");
   assert.match(
     text,
-    /On November 6 we share what the room wrote down and show practical ways to start getting that time back\./,
+    /On November 6 we shared what the room wrote down and showed practical ways to start getting that time back\./,
   );
 });
 check("no demo, fix, or version promises in the Session 2 copy", () => {
@@ -673,12 +540,102 @@ check("no demo, fix, or version promises in the Session 2 copy", () => {
 
 // ---------------------------------------------------------------------------
 console.log("\nllms.txt");
-check("names the Marshfield series and the Waupaca archive", () => {
+check("describes both finished series and links the Waupaca archive", () => {
   const llms = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8");
-  assert.match(llms, /\(https:\/\/vaelro\.co\/workshop\): .*Marshfield/);
+  assert.match(llms, /\(https:\/\/vaelro\.co\/workshop\): .*Two series ran in fall 2026, with the Waupaca .* and the Marshfield /);
   assert.match(llms, /\(https:\/\/vaelro\.co\/workshop\/waupaca\)/);
   assert.ok(!/\u2014/.test(llms), "em dash in llms.txt");
 });
+
+// ---------------------------------------------------------------------------
+console.log("\nThe rendered pages, as if it were December 1, 2026");
+{
+  // The site's own prerender entry, so this is the HTML the build writes.
+  // Without externalConditions, Vite hands Node the CommonJS react-router-dom,
+  // which has no named exports.
+  const vite = await createServer({
+    root: fileURLToPath(new URL("..", import.meta.url)),
+    appType: "custom",
+    logLevel: "error",
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+    ssr: { resolve: { externalConditions: ["node", "module-sync"] } },
+  });
+  const { render } = await vite.ssrLoadModule("/src/entry-server.tsx");
+  const html: Record<string, string> = {};
+  for (const route of [
+    "/",
+    "/workshop",
+    "/workshop/marshfield/session-1",
+    "/workshop/marshfield/session-2",
+    "/workshop/waupaca",
+    "/workshop/session-1",
+    "/workshop/session-2",
+  ]) {
+    const { head, body } = await render(route, Date.parse("2026-12-01T12:00:00-06:00"));
+    html[route] = head + body;
+  }
+  await vite.close();
+
+  const home = html["/"];
+  const workshop = html["/workshop"];
+  const recap = html["/workshop/marshfield/session-1"];
+  const prompts = html["/workshop/marshfield/session-2"];
+
+  /** Where the link or button that starts with this label goes. */
+  const hrefOf = (page: string, label: string) =>
+    page.match(new RegExp(`<a\\b[^>]*href="([^"]*)"[^>]*>(?:<[^>]+>)*${label}`))?.[1];
+
+  check("the homepage has no Session 2 banner, and the menu no dot", () => {
+    assert.ok(!/Session \d/.test(home), "a session on the homepage");
+    assert.ok(!/>Workshops<span/.test(home), "a dot beside Workshops");
+  });
+  check("/workshop has no \"Next up\", and no page calls a session upcoming", () => {
+    assert.ok(!workshop.includes("Next up"), "Next up");
+    for (const [route, page] of Object.entries(html)) {
+      assert.equal(page.match(STILL_TO_COME)?.[0], undefined, route);
+    }
+  });
+  check("the recap has no upload link, and neither does any other page", () => {
+    for (const [route, page] of Object.entries(html)) {
+      assert.ok(!/vaelro-packet-upload|href="[^"]*\/upload/i.test(page), route);
+    }
+  });
+  check("the Session 2 prompts page still has all five anchors", () => {
+    const missing = ["voice", "events", "members", "details", "ask-once"].filter(
+      (id) => !prompts.includes(`id="${id}"`),
+    );
+    assert.deepEqual(missing, []);
+  });
+  check("no page links to the workshop demos", () => {
+    for (const [route, page] of Object.entries(html)) {
+      assert.ok(!page.includes("vaelro-workshop-demos"), route);
+    }
+  });
+  check("/workshop puts the past workshops right under the top section", () => {
+    const order = ["<h1", 'id="past-workshops"', 'id="leader"', 'id="attendee-card-heading"', 'id="workshop-closing-heading"'];
+    const at = order.map((marker) => workshop.indexOf(marker));
+    assert.ok(!at.includes(-1), "a section is missing");
+    assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  });
+  check("every button goes where it should", () => {
+    assert.equal(hrefOf(workshop, "Ask about a workshop"), "mailto:hello@vaelro.co?subject=A%20workshop%20for%20our%20group");
+    assert.equal(hrefOf(workshop, "Session 2 prompts"), "/workshop/marshfield/session-2");
+    assert.equal(hrefOf(workshop, "Session 1 recap"), "/workshop/marshfield/session-1");
+    assert.equal(hrefOf(workshop, "Pick a time"), BOOKING_URL);
+    assert.equal(hrefOf(recap, "Session 2 prompts"), "/workshop/marshfield/session-2");
+    assert.equal(hrefOf(recap, "Pick a time"), BOOKING_URL);
+    assert.equal(hrefOf(recap, "hello@vaelro.co"), "mailto:hello@vaelro.co?subject=Marshfield%20Session%201");
+    assert.equal(hrefOf(html["/workshop/session-1"], "Waupaca materials"), "/workshop/waupaca");
+    assert.equal(hrefOf(html["/workshop/session-2"], "Waupaca materials"), "/workshop/waupaca");
+    assert.equal(BOOKING_URL, "https://calendar.app.google/3a3NbHPuA1xdUC7v7");
+  });
+  check("both Marshfield session pages stay noindex, and /workshop does not", () => {
+    assert.match(recap, /<meta name="robots" content="noindex/);
+    assert.match(prompts, /<meta name="robots" content="noindex/);
+    assert.ok(!/<meta name="robots" content="noindex/.test(workshop));
+  });
+}
 
 console.log(
   failures === 0

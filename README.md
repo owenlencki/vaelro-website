@@ -55,24 +55,13 @@ first response. React then hydrates that markup in the browser.
   published as the page's FAQPage structured data.
 - **Service pages**: [`src/pages/WebDesignPage.tsx`](src/pages/WebDesignPage.tsx)
   and [`src/pages/AutomationPage.tsx`](src/pages/AutomationPage.tsx).
-- **Workshops** (the Workshops tab, `/workshop`): one file per Chamber series
-  in [`src/data/workshops/`](src/data/workshops/), and
-  [`index.ts`](src/data/workshops/index.ts) says which is current. `/workshop`
-  leads with the current series (Marshfield,
-  [`marshfield.ts`](src/data/workshops/marshfield.ts)), and the Home pill and
-  the nav dot follow its dates. Session statuses come from the dates alone: a
-  session reads "Completed" two hours after it starts and the next one reads
-  "Next up", so nothing needs changing between sessions. Registration runs
-  through the Chamber, so no page has a form or a sign-up button. The
-  attendee card links straight to `PACKET_UPLOAD_URL` (the packet upload
-  form, a separate site, in [`src/data/workshop.ts`](src/data/workshop.ts));
-  `vaelro.co/upload` redirects to the same address in `netlify.toml`, but no
-  page links to `/upload`. The /workshop JSON-LD has an Event per session.
-  Finished series are listed under "Past workshops" and keep their own page:
-  the Waupaca series is at `/workshop/waupaca`
-  ([`waupaca.ts`](src/data/workshops/waupaca.ts), with its Session 3
-  material in [`src/data/session3.ts`](src/data/session3.ts)). `/workshop`
-  forwards old `#session-3` and `#prompt-N` links there.
+- **Workshops** (the Workshops tab, `/workshop`): the page for every Chamber
+  series. Its copy and the list of finished series are in
+  [`src/data/workshops/index.ts`](src/data/workshops/index.ts). No series is
+  running, so there is no session list; the version that had one, with the
+  Home banner and nav dot, is in git at `e188f2e`. Waupaca keeps its own page
+  at `/workshop/waupaca`, and `/workshop` forwards old `#session-3` and
+  `#prompt-N` links there. `vaelro.co/upload` goes to `/workshop`.
 - **Marshfield Session 1 recap** (`/workshop/marshfield/session-1`):
   [`src/data/workshops/marshfield-session1.ts`](src/data/workshops/marshfield-session1.ts),
   the slideshow's text as written.

@@ -340,9 +340,15 @@ export const session1 = {
     ] as WebsiteItem[],
   },
 
+  /** The sign-off card. The Session 2 page uses the same one. */
   footer: {
-    eyebrow: "Next session",
-    line: "Session 3 is Friday, November 6, 8:00 AM. Registration for Session 3 is closed. If you signed up, we will see you there.",
+    eyebrow: "Thank you for coming",
+    line: "Session 3 ran on Friday, November 6, and the series is finished.",
+    materials: {
+      text: "Everything from the series is on one page.",
+      label: "Waupaca materials",
+      to: "/workshop/waupaca",
+    },
     email: "hello@vaelro.co",
   },
 };

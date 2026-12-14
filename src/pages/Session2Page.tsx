@@ -7,8 +7,8 @@ import Seo from "../seo/Seo";
 
 /**
  * The Session 2 resource page, for the people who were in the room on October
- * 9 and the ones who took their packet home. The card under the timeline on
- * /workshop links here. Packet uploads are closed, so it says what comes next
+ * 9 and the ones who took their packet home. The card on /workshop/waupaca
+ * links here. Packet uploads are closed, so it says what happened next
  * (Session 3) and offers the free prompts. Like the Session 1 page it stays
  * out of search (noindex, so the build also leaves it out of the sitemap), and
  * it sells nothing.

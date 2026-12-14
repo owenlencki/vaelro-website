@@ -8,8 +8,8 @@
 // /workshop/session-2, where the emails sent them.
 //
 // Until November 16, 2026 this was the /workshop page, and the printed prompt
-// card still says "vaelro.co/workshop". /workshop now leads with the current
-// series and points here from right under its hero.
+// card still says "vaelro.co/workshop". /workshop is now the page for every
+// series, and its "Past workshops" section links here.
 //
 // Plain data only (scripts/test-workshop.ts imports it under tsx).
 // ---------------------------------------------------------------------------

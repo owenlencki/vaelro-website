@@ -16,8 +16,8 @@ import NotFoundPage from "./pages/NotFoundPage";
 
 // Lazy so Home's bundle doesn't grow with the case-study pages.
 const WorkDetailPage = lazy(() => import("./pages/WorkDetailPage"));
-// Same reason: /workshop is the Workshops tab, a standalone page for the
-// current Chamber series, and each finished series has its own archive page.
+// Same reason: /workshop is the Workshops tab, the page for every Chamber
+// series, and the Waupaca series has its own archive page.
 const WorkshopPage = lazy(() => import("./pages/WorkshopPage"));
 const WaupacaWorkshopPage = lazy(() => import("./pages/WaupacaWorkshopPage"));
 // The Waupaca Session 1 attendee page, opened from the card on

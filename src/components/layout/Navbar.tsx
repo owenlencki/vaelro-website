@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   AnimatePresence,
@@ -8,11 +8,8 @@ import {
 } from "framer-motion";
 import { useLenisContext } from "../../hooks/useLenis";
 import { usePrefersReducedMotion } from "../../hooks/useReducedMotion";
-import { useNow } from "../../hooks/useNow";
 import { BOOKING_URL } from "../../lib/booking";
 import { trackEvent } from "../../lib/analytics";
-import { currentSeries } from "../../data/workshops";
-import { getSeriesPhase } from "../../lib/workshop";
 import logoCream from "../../assets/logos/logo-horizontal-cream.png";
 import logoDark from "../../assets/logos/logo-horizontal-dark.png";
 
@@ -28,16 +25,6 @@ const NO_BOOKING_BUTTON = new Set([
   "/workshop/session-2",
   "/workshop/marshfield/session-1",
 ]);
-
-/** Decorative marker on the Workshops item while the current series runs. */
-function LiveDot() {
-  return (
-    <span
-      aria-hidden="true"
-      className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-orange-500 align-middle"
-    />
-  );
-}
 
 export default function Navbar() {
   const { pathname } = useLocation();
@@ -77,26 +64,13 @@ export default function Navbar() {
     ? "text-cream-100 hover:text-white"
     : "text-ink-900 hover:text-orange-600";
 
-  // The dot marks the current series as live. It disappears on its own once
-  // that series' last session is done; dropping it early is deleting the
-  // `dot` line below.
-  const now = useNow();
-  const seriesRunning = useMemo(
-    () =>
-      getSeriesPhase(
-        currentSeries.sessions,
-        now,
-        currentSeries.stageOverride,
-      ) !== "complete",
-    [now],
-  );
   // Real pages only, so every item is a crawlable link to its own URL. The
   // Workshops tab stays at /workshop: the URL is printed on the table cards.
-  const links: Array<{ label: string; to: string; dot?: boolean }> = [
+  const links = [
     { label: "Home", to: "/" },
     { label: "Web Design", to: "/web-design" },
     { label: "Automation", to: "/automation" },
-    { label: "Workshops", to: "/workshop", dot: seriesRunning },
+    { label: "Workshops", to: "/workshop" },
     { label: "About", to: "/about" },
     { label: "Contact", to: "/contact" },
   ];
@@ -155,7 +129,6 @@ export default function Navbar() {
                 className={`nav-link text-[0.95rem] font-semibold whitespace-nowrap ${linkColor}`}
               >
                 {l.label}
-                {l.dot && <LiveDot />}
               </Link>
             ))}
           </div>
@@ -232,7 +205,6 @@ export default function Navbar() {
                     className="block py-2.5 font-serif text-4xl font-bold text-cream-100"
                   >
                     {l.label}
-                    {l.dot && <LiveDot />}
                   </Link>
                 </motion.li>
               ))}

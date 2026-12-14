@@ -2,16 +2,16 @@
   command = "npm run build"
   publish = "dist"
 
-# vaelro.co/upload is the short link on the Session 2 slide. It sends people to
-# the packet upload form, which is its own Netlify site (the same address as
-# PACKET_UPLOAD_URL in src/data/workshop.ts, so change the two together).
+# vaelro.co/upload was the short link to the packet upload form while the
+# workshops ran. Both series are finished, so it opens /workshop instead. 302,
+# not 301, so browsers don't hold on to it if the next series needs the link.
 # Netlify takes the first rule that matches, reading dist/_redirects and then
 # this file from the top, so this must stay above the catch-all below. It is
 # forced so that no file in dist/ can ever shadow it. No page links to /upload:
 # the prerender would crawl it as a page and fail the build.
 [[redirects]]
   from = "/upload"
-  to = "https://vaelro-packet-upload.netlify.app"
+  to = "/workshop"
   status = 302
   force = true
 
@@ -20,13 +20,13 @@
 # people actually type get rules of their own.
 [[redirects]]
   from = "/Upload"
-  to = "https://vaelro-packet-upload.netlify.app"
+  to = "/workshop"
   status = 302
   force = true
 
 [[redirects]]
   from = "/UPLOAD"
-  to = "https://vaelro-packet-upload.netlify.app"
+  to = "/workshop"
   status = 302
   force = true
 
